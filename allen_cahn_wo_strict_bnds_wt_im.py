@@ -1,3 +1,5 @@
+import os
+os.environ["DDE_BACKEND"] = "pytorch"
 import time
 import torch
 import torch.nn as nn
@@ -14,22 +16,24 @@ np.random.seed(42)
 warnings.filterwarnings("ignore", category=UserWarning, module="torch.autograd.graph")
 
 # GPU check, CUDA first, XPU second, otherwise CPU ----------------------------------------------
-cudacheck = torch.cuda.is_available()
-xpucheck = torch.xpu.is_available()
-cpucheck = torch.cpu.is_available()
+# Automatic device selection
+if torch.cuda.is_available():
+    device = torch.device("cuda:0")
 
-print("\npytorch version:        ", torch.__version__)
-print("nvidia cuda available?: ", cudacheck)
-print("intel xpu available?:   ", xpucheck)
-print("cpu available?:         ", cpucheck)
+elif hasattr(torch, "xpu") and torch.xpu.is_available():
+    device = torch.device("xpu:0")
+    torch.xpu.set_device(device)
 
-if cudacheck:
-    device = torch.device("cuda")
-elif xpucheck:
-    device = torch.device("xpu")
 else:
     device = torch.device("cpu")
-print(f"Using device:            {device}\n")
+
+# Override DeepXDE's automatic device selection
+torch.set_default_device(device)
+
+print("PyTorch version:", torch.__version__)
+print("DeepXDE version:", dde.__version__)
+print("Default device:", torch.get_default_device())
+
 
 def gen_testdata():
     data = loadmat("Allen_Cahn.mat")
@@ -308,7 +312,14 @@ geom = dde.geometry.Interval(-1, 1)
 timedomain = dde.geometry.TimeDomain(0, 1)
 geomtime = dde.geometry.GeometryXTime(geom, timedomain)
 data = dde.data.TimePDE(geomtime, pde, [], num_domain=8000, num_boundary=400, num_initial=800)
-net = dde.nn.FNN([2] + [20] * 3 + [1], "tanh", "Glorot normal")
+# Create network
+net = dde.nn.FNN(
+    [2] + [20] * 3 + [1],
+    "tanh",
+    "Glorot normal"
+).to(device)
+
+print("Network device:", next(net.parameters()).device)
 net.apply_output_transform(output_transform)
 model_deepxde = dde.Model(data, net)
 model_deepxde.compile("adam", lr=1e-3)
