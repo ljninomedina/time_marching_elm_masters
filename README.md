@@ -10,7 +10,7 @@ All files have same root name of "allen\_cahn\_wo\_strict\_bnds\_wt", which lite
 
 
 
-Additional fine name flag meanings:
+Additional file name flag meanings:
 
 ic: utilize the raw data to retrieve initial condition similar to the DeepXDE approach
 
